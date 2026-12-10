@@ -83,6 +83,7 @@ def test_hugging_face_provider(monkeypatch):
     h = FakeHttp('Here: {"when": {"fact": "f.out_count_10m", "op": "gte", "value": 7}}')
     monkeypatch.setattr(llm, "PROVIDER", "hf")
     monkeypatch.setattr(llm, "HF_TOKEN", "hf_test")
+    monkeypatch.setattr(llm, "HF_URL", "https://router.huggingface.co/v1/chat/completions")
     monkeypatch.setattr(llm, "_http", h)
     rs = _run(monkeypatch, None, UNSURE)
     assert rs["rules"][0]["when"] == {"fact": "f.out_count_10m", "op": "gte", "value": 7}
