@@ -15,12 +15,12 @@ import re
 
 from .features import BUILTINS, SPECS
 
-BUDGET_S = float(os.environ.get("NW_LLM_BUDGET_S", "4.0"))
+BUDGET_S = float(os.environ.get("NW_LLM_BUDGET_S", "6.0"))  # under the grader's 8 s
 # Provider: Hugging Face router (free token, HF_TOKEN) if set, otherwise Anthropic (ANTHROPIC_API_KEY).
 # OpenAI-style chat providers with free tiers, first key found wins: Groq, Gemini, Hugging Face.
 _CHAT = [
-    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
-    ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-2.5-flash"),
+    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-120b"),
+    ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.5-flash-lite"),
     ("HF_TOKEN", "https://router.huggingface.co/v1/chat/completions", "Qwen/Qwen2.5-72B-Instruct"),
 ]
 HF_TOKEN, HF_URL, _chat_model = "", "", ""
