@@ -7,7 +7,8 @@ Shared notes for any agent (or person) working in this repo. Anyone may edit thi
 ## Project
 
 - RUET ByteCity Hackathon, "Night Watch" problem.
-- Remote: https://github.com/Pulseparadigm/RUET-BYTECITY-HACKATHON (branch `main`)
+- Team remote `origin`: https://github.com/Pulseparadigm/RUET-BYTECITY-HACKATHON (branch `main`)
+- Submission repo, remote `mine`: https://github.com/rifaro7/RUET-BYTECITY-HACKATHON (public). Keep in sync: `git push origin main && git push mine main`.
 - Local path: `/Users/rifa/bytecityhacka`
 
 ## Files
@@ -47,3 +48,4 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - User deployed to Render: https://night-watch-1s95.onrender.com. Replay: `/health` 200, 7/7 matched, max 126 ms.
 - Teammate said they pushed, but nothing arrived (remote still at `59833b2`). Opened issue #1 asking them to check and retry the push.
 - Teammate confirmed there were no changes after `9eadc33`; the deployed version is complete. Closed issue #1.
+- Created public repo `rifaro7/RUET-BYTECITY-HACKATHON` for submission and pushed the same history (remote `mine`). Render still deploys from the Pulseparadigm repo; code is identical.
