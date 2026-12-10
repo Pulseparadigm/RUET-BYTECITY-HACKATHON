@@ -56,3 +56,4 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - Wrote `tests/test_phrasings.py`: 68/80 at first. Fixed in `app/compiler.py`: kept typed values on boolean facts; masked "missing or null", "up to and including", and lists of event kinds before and/or splitting; "of at least 10000" / "of 100 or less" treated as feature filters; windowed leaves resolve to features before built-ins; lone quoted value means eq; "the bill"; event.type by plain name ("the event is a card payment").
 - After fixes: 87/87 phrasings, 9/9 pytest, Night 0 7/7, spec_check 100/100 (local server). Needs Manual Deploy on Render (night-watch-rifa) to go live.
 - 20:09 user redeployed night-watch-rifa (`8b39e9b`). Live: Night 0 7/7, spec_check 100/100.
+- 21:08 Removed the AI fallback (reverted `69d5b54`) at the user's request; never deployed. App code is back to the deployed version.
