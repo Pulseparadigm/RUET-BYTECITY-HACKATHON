@@ -57,3 +57,4 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - After fixes: 87/87 phrasings, 9/9 pytest, Night 0 7/7, spec_check 100/100 (local server). Needs Manual Deploy on Render (night-watch-rifa) to go live.
 - 20:09 user redeployed night-watch-rifa (`8b39e9b`). Live: Night 0 7/7, spec_check 100/100.
 - 21:08 Removed the AI fallback (reverted `69d5b54`) at the user's request; never deployed. App code is back to the deployed version.
+- 21:12 Restored the AI fallback (`69d5b54` re-applied) at the user's request. Off until ANTHROPIC_API_KEY is set on Render and the service is redeployed.
