@@ -31,8 +31,9 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 
 ## Next steps
 
-1. Submit base URL, GitHub repo and explanation video.
-2. Widen compiler phrasing coverage.
+1. Nothing before judging: no commits or redeploys after 10 Dec 22:00.
+2. Keep night-watch-rifa running until 12 Dec 22:00.
+3. After the contest: delete the Gemini, Groq and Hugging Face keys that were pasted in chat.
 
 ## Work log
 
@@ -63,3 +64,4 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - 21:29 AI fallback: added free providers Groq (GROQ_API_KEY, llama-3.3-70b-versatile) and Gemini (GEMINI_API_KEY, gemini-2.5-flash); first key found wins (Groq, Gemini, HF). HF free tier returned 402 for two tokens.
 - 21:34 AI fallback verified for real with a Gemini key (not saved): gemini-3.5-flash-lite, ~3-4.5 s, answers correct (txn.geo_is_home, f.out_count_30m, risk score -> x.unknown). Budget raised to 6 s. Local server with AI on: AI probe ACTIVE, Night 0 7/7, spec_check 100/100. To enable live: GEMINI_API_KEY on Render + redeploy.
 - 21:47 GEMINI_API_KEY set on Render; live AI probe: ACTIVE on 2nd try (1st timed out at 6 s and fell back). Live: Night 0 7/7, spec_check 100/100. FINAL. Rotate the Gemini, Groq and HF keys after the contest (they were pasted in chat).
+- 21:51 SUBMITTED. URL https://night-watch-rifa.onrender.com, repo https://github.com/rifaro7/RUET-BYTECITY-HACKATHON, video https://drive.google.com/file/d/1zTMRNfj6TEFri6piAKGhHrCrS3bROK46/view. No commits or redeploys after 22:00. Keep the Render service up until 12 Dec 22:00.
