@@ -22,13 +22,14 @@ Shared notes for any agent (or person) working in this repo. Anyone may edit thi
 
 ## Current state
 
-Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/HANDOFF.md` first for design, status and weak spots. Tests pass on this Mac (8/8, Python 3.13, venv at `nightwatch/.venv`). Per HANDOFF.md, not deployed and no video; **submissions lock 10 Dec 2026, 10:00 PM BDT**. `WORKLOG.md` and `nightwatch/replay.py` are not committed or pushed. No hosting CLI (fly/railway/render) installed; Docker daemon not running, so the image build is untested.
+**Live:** https://night-watch-1s95.onrender.com (Render, free tier, deployed from the public repo link, so it does NOT auto-deploy: after pushing, open the service and use Manual Deploy > Deploy latest commit). Night 0 replay against it: 7/7.
+
+Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/HANDOFF.md` first for design, status and weak spots. Tests pass on this Mac (8/8, Python 3.13, venv at `nightwatch/.venv`). Per HANDOFF.md, not deployed and no video; **submissions lock 10 Dec 2026, 10:00 PM BDT**. `WORKLOG.md` and `nightwatch/replay.py` pushed in `393534d`. No hosting CLI (fly/railway/render) installed; Docker image builds and passes Night 0 (7/7) locally.
 
 ## Next steps
 
-1. Deploy using the Dockerfile (one worker), then replay Night 0 against the public URL.
-2. Submit base URL, GitHub repo and explanation video.
-3. Widen compiler phrasing coverage.
+1. Submit base URL, GitHub repo and explanation video.
+2. Widen compiler phrasing coverage.
 
 ## Work log
 
@@ -41,3 +42,6 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - Pulled teammate's commit `9eadc33 Add nightwatch app` (17 files); read its HANDOFF.md and README.md.
 - Ran `nightwatch` tests locally: 8 passed.
 - Added `nightwatch/replay.py`. Against a local uvicorn server: 7/7 Night 0 responses match, and a second full replay (duplicates) also matches.
+- Pushed `393534d` (WORKLOG.md + replay.py) to `main`.
+- Built the Docker image locally and ran it: `/health` 200, Night 0 replay 7/7. Ready for Render.
+- User deployed to Render: https://night-watch-1s95.onrender.com. Replay: `/health` 200, 7/7 matched, max 126 ms.
