@@ -5,12 +5,9 @@ Pipeline: mask quotes/lists/parentheses -> pull out the outcome (decision, reaso
 using the keyword table.  Anything the table does not define becomes the always-missing fact
 "x.unknown", which is exactly how the engine must treat it (Rule Language 1.6 item 5).
 """
-import asyncio
-import json
 import re
 import unicodedata
 
-from . import llm
 from .features import SPECS, BUILTINS, OUT
 
 UNKNOWN = "x.unknown"
@@ -667,20 +664,12 @@ def compile_text(text):
 
 async def compile_ruleset(rs):
     default = rs.get("default") or {"decision": "APPROVE", "reason": "NONE"}
-    out, unsure = [], []
+    out = []
     for r in rs.get("rules", []):
         try:
-            c, flags = compile_text(r["text"])
-            if flags.get("unresolved") and r.get("enabled", True):
-                unsure.append((len(out), r["text"]))
+            c, _ = compile_text(r["text"])
         except Exception as exc:
             print("rule", r.get("id"), "did not compile:", repr(exc))
             c = {"when": NEVER, "then": {"decision": "APPROVE", "reason": "NONE", "freeze": False}, "stop": False}
         out.append({"id": r["id"], "priority": r["priority"], "enabled": bool(r.get("enabled", True)), **c})
-    if unsure and llm.ENABLED:  # optional AI fallback, only for conditions the compiler could not resolve
-        answers = await asyncio.gather(*(llm.translate(t) for _, t in unsure))
-        for (i, _), when in zip(unsure, answers):
-            if when is not None:
-                print("rule", out[i]["id"], "condition from AI fallback:", json.dumps(when))
-                out[i]["when"] = when
     return {"default": default, "rules": out}

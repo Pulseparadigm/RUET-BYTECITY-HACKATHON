@@ -1,4 +1,3 @@
 fastapi
 uvicorn
 httpx
-anthropic>=2.19.0
