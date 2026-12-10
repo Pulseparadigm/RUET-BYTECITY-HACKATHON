@@ -1,13 +1,39 @@
 import json
+import os
+import time
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from .session import Session
 from .validation import Err, validate_envelope, validate_event, validate_start
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 SESSIONS = {}
+
+# Traffic log: one JSON line per /decide call, written to stdout (Render dashboard logs)
+# and appended to LOG_FILE. Logging must never break a request.
+LOG_FILE = os.environ.get("LOG_FILE", "traffic.jsonl")
+LOG_TOKEN = os.environ.get("LOG_TOKEN", "")
+_MAX = 20000
+
+
+def _log(raw, status, body, ms):
+    try:
+        rec = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "ms": round(ms, 2),
+            "status": status,
+            "request": raw.decode("utf-8", "replace")[:_MAX],
+            "response": body,
+        }
+        line = json.dumps(rec, ensure_ascii=False)
+        print("TRAFFIC " + line, flush=True)
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
 
 
 def _bad(*a):
@@ -21,7 +47,30 @@ async def health():
 
 @app.post("/decide")
 async def decide(request: Request):
+    t0 = time.perf_counter()
     raw = await request.body()
+    resp = await _decide(raw)
+    try:
+        body = json.loads(resp.body)
+    except Exception:
+        body = None
+    _log(raw, resp.status_code, body, (time.perf_counter() - t0) * 1000)
+    return resp
+
+
+@app.get("/admin/traffic")
+async def traffic(token: str = "", tail: int = 200):
+    if not LOG_TOKEN or token != LOG_TOKEN:
+        return JSONResponse({"error": "NOT_FOUND"}, status_code=404)
+    try:
+        with open(LOG_FILE, encoding="utf-8") as f:
+            lines = f.readlines()[-max(1, tail):]
+    except FileNotFoundError:
+        lines = []
+    return PlainTextResponse("".join(lines), media_type="application/x-ndjson")
+
+
+async def _decide(raw):
     try:
         obj = json.loads(raw.decode("utf-8"), parse_constant=_bad)
     except Exception:
