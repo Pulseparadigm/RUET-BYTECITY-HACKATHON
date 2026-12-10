@@ -15,10 +15,12 @@ Shared notes for any agent (or person) working in this repo. Anyone may edit thi
 
 | Path | What it is |
 | --- | --- |
-| `problem_set/Night_Watch_Problem_Statement.pdf` | Problem statement (not yet read) |
-| `problem_set/Night_Watch_Rule_Language.pdf` | Rule language spec (not yet read) |
+| `problem_set/Night_Watch_Problem_Statement.pdf` | Problem statement (read) |
+| `problem_set/Night_Watch_Rule_Language.pdf` | Rule language spec (read) |
 | `problem_set/Night_Watch_Night_0.json` | Night 0 data (not yet read) |
 | `nightwatch/replay.py` | Replays Night 0 against any URL: `nightwatch/.venv/bin/python nightwatch/replay.py <base-url>` |
+| `nightwatch/spec_check.py` | 100 black-box checks against any URL (validation, ledger, holds, freeze, idempotency, ordering, concurrency, isolation, engine): `nightwatch/.venv/bin/python nightwatch/spec_check.py <base-url>` |
+| `nightwatch/tests/test_phrasings.py` | 87 rule wordings, one or more per keyword-table row; run in pytest |
 | `WORKLOG.md` | This log |
 
 ## Current state
@@ -50,3 +52,6 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - Teammate confirmed there were no changes after `9eadc33`; the deployed version is complete. Closed issue #1.
 - Created public repo `rifaro7/RUET-BYTECITY-HACKATHON` for submission and pushed the same history (remote `mine`). Render still deploys from the Pulseparadigm repo; code is identical.
 - User deployed a second Render service from the rifaro7 repo: https://night-watch-rifa.onrender.com. Replay: 7/7 matched, max 110 ms. This is the URL to submit.
+- Read both PDFs. Wrote `spec_check.py`: on the live service 98/100 passed. Failure: a boolean fact compared with another type ("the number 1") was coerced to true; the spec says it must never match.
+- Wrote `tests/test_phrasings.py`: 68/80 at first. Fixed in `app/compiler.py`: kept typed values on boolean facts; masked "missing or null", "up to and including", and lists of event kinds before and/or splitting; "of at least 10000" / "of 100 or less" treated as feature filters; windowed leaves resolve to features before built-ins; lone quoted value means eq; "the bill"; event.type by plain name ("the event is a card payment").
+- After fixes: 87/87 phrasings, 9/9 pytest, Night 0 7/7, spec_check 100/100 (local server). Needs Manual Deploy on Render (night-watch-rifa) to go live.

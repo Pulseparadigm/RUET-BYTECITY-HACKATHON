@@ -80,7 +80,18 @@ def _mask_structure(s, ctx):
     s = re.sub(r"\(([^)]*)\)", par, s)
     s = re.sub(r"\bor more\b", " ORMORE ", s, flags=re.I)
     s = re.sub(r"\bor less\b", " ORLESS ", s, flags=re.I)
+    # fixed phrases whose and/or must never split the condition
+    s = re.sub(r"\bmissing or null\b", " MISSINGORNULL ", s, flags=re.I)
+    s = re.sub(r"\bup to and including\b", " UPTOINCLUDING ", s, flags=re.I)
+    prev = None
+    while prev != s:  # lists of event kinds: "transfers or MFS cash-outs", "logged in or made transfers"
+        prev = s
+        s = re.sub(rf"({_KIND})(\s*,\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)(?=(?:a |an )?{_KIND})", r"\1 / ", s, flags=re.I)
     return re.sub(r"\s+", " ", s).strip()
+
+
+_KIND = (r"\b(?:transfers?|transferred|(?:mfs )?cash-?outs?|card payments?|bill payments?|logins?|logged in|log in|"
+         r"made (?:a )?transfers?|made (?:a )?card payments?|password resets?|sim swaps?|device changes?)\b")
 
 
 def _const(ctx, c):
@@ -244,10 +255,10 @@ _TYPE_PATS = [
 ]
 _WIN = [
     re.compile(r"(?:\b(?:in|during|within|over|across|for)\s+)?(?:the\s+)?(?:(?:last|past|previous|preceding)\s+)?"
-               r"(\d+)[\s-]*minutes?\s+(?:before|prior\s+to|ahead\s+of|leading\s+up\s+to|preceding)\s+"
+               r"(\d+)[\s-]*minutes?\s+(?:before|prior\s+to|ahead\s+of|leading\s+up\s+to|preceding|uptoincluding|up\s+to)\s+"
                r"(?:this|the\s+current|the)(?:\s+(?:one|event|payment|transfer|cash-?out|login|transaction|txn))?", re.I),
     re.compile(r"\b(?:in|during|over|within|across)\s+the\s+(?:last|past|previous)\s+(\d+)\s+minutes?"
-               r"(?:\s+up to and including this(?: one| event)?)?", re.I),
+               r"(?:\s+uptoincluding this(?: one| event)?)?", re.I),
     re.compile(r"\b(\d+)[\s-]*minute\s+window\b", re.I),
 ]
 _NEG_INC = re.compile(r"\bexcluding\b|\bnot counting\b|\bdoes not count\b", re.I)
@@ -320,9 +331,9 @@ def resolve_feature(low, window):
     flt = None
     if fail and "LOGIN" in types:
         flt = "failed"
-    elif "CARD_TXN" in types and agg == "count" and (re.search(r"\bsmall\b", low) or re.search(r"\b100\b", low)):
+    elif "CARD_TXN" in types and agg == "count" and (re.search(r"\bsmall", low) or re.search(r"\b100\b", low)):
         flt = "small"
-    elif agg == "count" and re.search(r"\b10000\b", low):
+    elif agg == "count" and re.search(r"\b10000\b|big10000", low):
         flt = "big"
     elif agg == "sum" and re.search(r"never paid|new payee|not paid before|first[ _]seen|new payees|first-time", low):
         flt = "newcp"
@@ -406,7 +417,7 @@ _FIELDS = [
     (r"entry mode|point of sale|\bpos\b|\bonline\b", "event.entry_mode"),
     (r"\bcard\b", "event.card_id"),
     (r"\bagent\b", "event.agent_id"),
-    (r"biller|bill category|kind of bill|type of bill", "event.biller_category"),
+    (r"biller|bill category|kind of bill|type of bill|\bthe bill\b(?! payment)", "event.biller_category"),
     (r"source country|country .{0,20}remit|remit.{0,20}(?:from|country)|came from", "event.source_country"),
     (r"paid the salary|salary .{0,15}paid by|\bsource\b|employer", "event.source"),
     (r"old device", "event.old_device_id"),
@@ -448,13 +459,20 @@ def parse_leaf(txt, ctx, flags):
         return ctx.consts[int(m.group(1))]
     full = _expand(t, ctx)
     low = full.lower()
+    et = _event_type_leaf(low)
+    if et:
+        return et
+    # thresholds that belong to a feature's definition, not to the comparison
+    low = re.sub(r"\b(?:of|worth|for)\s+(?:at least\s+10000|10000(?: taka)? ormore)(?: taka)?(?: each)?", " big10000 ", low)
+    low = re.sub(r"\b(?:of|worth|for)\s+(?:at most\s+100|no more than\s+100|100(?: taka)? orless)(?: taka)?(?: each)?", " small100 ", low)
     # ---- window
     window = None
     for rx in _WIN:
         m = rx.search(low)
         if m:
             window = int(m.group(1))
-            low = (low[:m.start()] + " " + low[m.end():]).strip()
+            keep = " including " if re.search(r"includ", low[m.start():m.end()]) else " "
+            low = (low[:m.start()] + keep + low[m.end():]).strip()
             break
     # ---- operator + value
     op = value = None
@@ -464,9 +482,9 @@ def parse_leaf(txt, ctx, flags):
         op = {"oneof": "in", "noneof": "not_in", "containsany": "contains_any"}[m.group(1)]
         value = ctx.lists[int(m.group(2))]
         subject = (low[:m.start()] + " " + low[m.end():])
-    elif re.search(r"\bis (?:missing|null)\b|\bmissing or null\b|\bis missing\b", low):
+    elif re.search(r"\bis (?:missing|null)\b|\bmissing or null\b|\bmissingornull\b|\bis missing\b", low):
         op, value = "is_missing", None
-        subject = re.sub(r"\b(?:is )?(?:missing or null|missing|null)\b", " ", low)
+        subject = re.sub(r"\b(?:is |are )?(?:missingornull|missing or null|missing|null)\b", " ", low)
     else:
         m = re.search(r"(?:is |are )?(?:not equal to|something other than|different from|does not equal|isn't)\s+(.+)$", low)
         if m:
@@ -495,10 +513,17 @@ def parse_leaf(txt, ctx, flags):
             if m and not re.search(r"\bis (?:a|an|the)\b", low[m.start():m.end()]):
                 op, subject = "eq", low[:m.start()] + " " + low[m.end():]
                 value = _typed(m.group(1), ctx, whole=low[m.start():m.end()])
+        if op is None:  # "came from "MY"", "was made in "Dhaka"": a lone quoted value means equality
+            m = re.search(r"⟦q(\d+)⟧", low)
+            if m:
+                op, value = "eq", ctx.q[int(m.group(1))]
+                subject = low[:m.start()] + " " + low[m.end():]
     # ---- subject
     fact = None
     has_str = bool(re.search(r"⟦q\d+⟧", low)) or (op in ("in", "not_in", "contains_any") and bool(value))
-    fact = _builtin(subject, has_str) or _builtin(low, has_str)
+    if window is not None:  # a window means a history feature (built-in facts have none)
+        fact = resolve_feature(re.sub(r"⟦[a-z]\d+⟧", " ", low), window)
+    fact = fact or _builtin(subject, has_str) or _builtin(low, has_str)
     if fact is None:
         fact = resolve_feature(re.sub(r"⟦[a-z]\d+⟧", " ", low), window)
         if fact is None and window is not None:
@@ -523,6 +548,34 @@ def parse_leaf(txt, ctx, flags):
 
 def _leaf(f, op, v):
     return {"fact": f, "op": op, "value": v}
+
+
+_PLAIN_TYPES = [  # keyword table "plain name" column
+    ("LOGIN", r"log-?ins?"), ("DEVICE_CHANGE", r"device changes?"), ("SIM_SWAP", r"sim swaps?"),
+    ("PASSWORD_RESET", r"password resets?"), ("BENEFICIARY_ADD", r"beneficiary adds?"), ("TRANSFER", r"transfers?"),
+    ("MFS_CASHOUT", r"(?:mfs )?cash-?outs?"), ("CARD_TXN", r"card payments?"), ("BILL_PAY", r"bill payments?"),
+    ("SALARY_CREDIT", r"salary credits?"), ("REMITTANCE_IN", r"incoming remittances?|remittances?"),
+    ("ANALYST_VERDICT", r"analyst verdicts?"),
+]
+_PT_ALT = "|".join(p for _, p in _PLAIN_TYPES)
+
+
+def _event_type_leaf(low):
+    """'the event is a card payment', 'this is not an MFS cash-out', 'it is a transfer / a bill payment'."""
+    m = re.fullmatch(rf"(?:the event|this event|the current event|this|it)\s*(?:is|'s|was)\s+(not\s+)?"
+                     rf"((?:an?\s+)?(?:{_PT_ALT})(?:\s*/\s*(?:an?\s+)?(?:{_PT_ALT}))*)", low.strip())
+    if not m:
+        return None
+    names = []
+    for part in re.split(r"\s*/\s*", m.group(2)):
+        part = re.sub(r"^an?\s+", "", part)
+        for code, p in _PLAIN_TYPES:
+            if re.fullmatch(p, part):
+                names.append(code)
+                break
+    if len(names) == 1:
+        return _leaf("event.type", "neq" if m.group(1) else "eq", names[0])
+    return _leaf("event.type", "not_in" if m.group(1) else "in", names)
 
 
 def _typed(text, ctx, whole=""):
@@ -572,6 +625,11 @@ def _enum_leaf(fact, op, value, low, ctx):
 
 
 def _bool_leaf(fact, op, value, low):
+    # A value of another type ("the number 1", "the string \"true\"") is kept as said: strict typing
+    # then makes eq/neq false (Rule Language 1.4). Never coerce it to a boolean.
+    if op in ("eq", "neq") and (isinstance(value, int) and not isinstance(value, bool)
+                                or isinstance(value, str) and re.search(r"⟦q\d+⟧", low)):
+        return _leaf(fact, op, value)
     if fact == "event.success":
         if op in ("eq", "neq") and isinstance(value, bool):
             return _leaf(fact, op, value)
