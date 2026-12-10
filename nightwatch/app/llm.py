@@ -1,6 +1,7 @@
 """Optional AI fallback for rule texts the phrase-based compiler could not fully resolve.
 
-Off unless ANTHROPIC_API_KEY is set (NW_LLM=off turns it off even then). It is asked only about
+Off unless HF_TOKEN (Hugging Face router, free tier) or ANTHROPIC_API_KEY is set; HF_TOKEN wins
+if both are. NW_LLM=off turns it off even then. It is asked only about
 rules the compiler flagged as unresolved, only for the condition ("when"); the outcome and stop
 flag always come from the compiler. Its answer is used only if every fact is a keyword of the
 table and every operator and value is well-formed. Any error, refusal, or a reply slower than
@@ -14,9 +15,13 @@ import re
 
 from .features import BUILTINS, SPECS
 
-MODEL = os.environ.get("NW_LLM_MODEL", "claude-opus-5-5")
 BUDGET_S = float(os.environ.get("NW_LLM_BUDGET_S", "4.0"))
-ENABLED = bool(os.environ.get("ANTHROPIC_API_KEY")) and os.environ.get("NW_LLM", "on").lower() != "off"
+# Provider: Hugging Face router (free token, HF_TOKEN) if set, otherwise Anthropic (ANTHROPIC_API_KEY).
+HF_TOKEN = os.environ.get("HF_TOKEN", "")
+HF_URL = os.environ.get("HF_BASE_URL", "https://router.huggingface.co/v1").rstrip("/") + "/chat/completions"
+PROVIDER = "hf" if HF_TOKEN else ("anthropic" if os.environ.get("ANTHROPIC_API_KEY") else None)
+MODEL = os.environ.get("NW_LLM_MODEL", "Qwen/Qwen2.5-72B-Instruct" if PROVIDER == "hf" else "claude-opus-5-5")
+ENABLED = PROVIDER is not None and os.environ.get("NW_LLM", "on").lower() != "off"
 
 EVENT_FIELDS = {
     "event.type", "event.amount", "event.account_id", "event.customer.id", "event.customer.segment",
@@ -102,19 +107,10 @@ async def translate(rule_text):
     if rule_text in _cache:
         return _cache[rule_text]
     try:
-        resp = await asyncio.wait_for(_client_get().beta.messages.create(
-            model=MODEL,
-            max_tokens=4000,
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            output_config={"effort": "low"},
-            system=SYSTEM,
-            messages=[{"role": "user", "content": rule_text}],
-        ), BUDGET_S)
-        if resp.stop_reason != "end_turn":
-            print("llm fallback: stop_reason", resp.stop_reason)
-            return None
-        when = _parse("".join(b.text for b in resp.content if b.type == "text"))
+        if PROVIDER == "hf":
+            when = await asyncio.wait_for(_ask_hf(rule_text), BUDGET_S)
+        else:
+            when = await asyncio.wait_for(_ask_anthropic(rule_text), BUDGET_S)
     except Exception as exc:  # timeout, network, API error, bad JSON: keep the compiler's result
         print("llm fallback failed:", repr(exc))
         return None
@@ -123,3 +119,34 @@ async def translate(rule_text):
         return None
     _cache[rule_text] = when
     return when
+
+
+_http = None
+
+
+async def _ask_hf(rule_text):
+    global _http
+    if _http is None:
+        import httpx
+        _http = httpx.AsyncClient(timeout=httpx.Timeout(BUDGET_S, connect=2.0))
+    r = await _http.post(HF_URL, headers={"Authorization": f"Bearer {HF_TOKEN}"}, json={
+        "model": MODEL, "temperature": 0, "max_tokens": 900,
+        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": rule_text}]})
+    r.raise_for_status()
+    return _parse(r.json()["choices"][0]["message"]["content"])
+
+
+async def _ask_anthropic(rule_text):
+    resp = await _client_get().beta.messages.create(
+        model=MODEL,
+        max_tokens=4000,
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+        output_config={"effort": "low"},
+        system=SYSTEM,
+        messages=[{"role": "user", "content": rule_text}],
+    )
+    if resp.stop_reason != "end_turn":
+        print("llm fallback: stop_reason", resp.stop_reason)
+        return None
+    return _parse("".join(b.text for b in resp.content if b.type == "text"))

@@ -66,3 +66,26 @@ def test_validation():
     assert not llm.valid({"fact": "event.amount", "op": "gte", "value": "1"})
     assert not llm.valid({"fact": "event.amount", "op": "between", "value": 1})
     assert not llm.valid({"fact": "event.memo", "op": "contains_any", "value": "gift"})
+
+
+class FakeHttp:
+    def __init__(self, content):
+        self.content, self.sent = content, []
+
+    async def post(self, url, headers=None, json=None):
+        self.sent.append((url, headers, json))
+        content = self.content
+        return types.SimpleNamespace(raise_for_status=lambda: None,
+                                     json=lambda: {"choices": [{"message": {"content": content}}]})
+
+
+def test_hugging_face_provider(monkeypatch):
+    h = FakeHttp('Here: {"when": {"fact": "f.out_count_10m", "op": "gte", "value": 7}}')
+    monkeypatch.setattr(llm, "PROVIDER", "hf")
+    monkeypatch.setattr(llm, "HF_TOKEN", "hf_test")
+    monkeypatch.setattr(llm, "_http", h)
+    rs = _run(monkeypatch, None, UNSURE)
+    assert rs["rules"][0]["when"] == {"fact": "f.out_count_10m", "op": "gte", "value": 7}
+    url, headers, body = h.sent[0]
+    assert url.endswith("/chat/completions") and headers["Authorization"] == "Bearer hf_test"
+    assert body["temperature"] == 0 and body["messages"][1]["content"] == UNSURE
