@@ -60,3 +60,4 @@ Teammate's app is in `nightwatch/` (commit `9eadc33`, pulled). Read `nightwatch/
 - 21:12 Restored the AI fallback (`69d5b54` re-applied) at the user's request. Off until ANTHROPIC_API_KEY is set on Render and the service is redeployed.
 - 21:12 Redeployed night-watch-rifa at `6885d91` (AI fallback code present but off: no ANTHROPIC_API_KEY, no credits). Live: Night 0 7/7, spec_check 100/100. This is the final submission state.
 - 21:16 AI fallback can now use Hugging Face (free): set `HF_TOKEN` on Render (model Qwen/Qwen2.5-72B-Instruct via router.huggingface.co, override with NW_LLM_MODEL). HF_TOKEN wins over ANTHROPIC_API_KEY. 15 pytest, 87/87, Night 0 7/7, spec_check 100/100 locally (AI off). Real HF call untested.
+- 21:29 AI fallback: added free providers Groq (GROQ_API_KEY, llama-3.3-70b-versatile) and Gemini (GEMINI_API_KEY, gemini-2.5-flash); first key found wins (Groq, Gemini, HF). HF free tier returned 402 for two tokens.

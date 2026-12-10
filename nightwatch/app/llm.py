@@ -17,10 +17,19 @@ from .features import BUILTINS, SPECS
 
 BUDGET_S = float(os.environ.get("NW_LLM_BUDGET_S", "4.0"))
 # Provider: Hugging Face router (free token, HF_TOKEN) if set, otherwise Anthropic (ANTHROPIC_API_KEY).
-HF_TOKEN = os.environ.get("HF_TOKEN", "")
-HF_URL = os.environ.get("HF_BASE_URL", "https://router.huggingface.co/v1").rstrip("/") + "/chat/completions"
+# OpenAI-style chat providers with free tiers, first key found wins: Groq, Gemini, Hugging Face.
+_CHAT = [
+    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
+    ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-2.5-flash"),
+    ("HF_TOKEN", "https://router.huggingface.co/v1/chat/completions", "Qwen/Qwen2.5-72B-Instruct"),
+]
+HF_TOKEN, HF_URL, _chat_model = "", "", ""
+for _env, _url, _model in _CHAT:
+    if os.environ.get(_env):
+        HF_TOKEN, HF_URL, _chat_model = os.environ[_env], _url, _model
+        break
 PROVIDER = "hf" if HF_TOKEN else ("anthropic" if os.environ.get("ANTHROPIC_API_KEY") else None)
-MODEL = os.environ.get("NW_LLM_MODEL", "Qwen/Qwen2.5-72B-Instruct" if PROVIDER == "hf" else "claude-opus-5-5")
+MODEL = os.environ.get("NW_LLM_MODEL", _chat_model if PROVIDER == "hf" else "claude-opus-5-5")
 ENABLED = PROVIDER is not None and os.environ.get("NW_LLM", "on").lower() != "off"
 
 EVENT_FIELDS = {
